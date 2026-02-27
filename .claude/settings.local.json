@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3:*)",
+      "WebSearch",
+      "Skill(claude-developer-platform)",
+      "Bash(pip install:*)",
+      "Bash(python:*)"
+    ]
+  }
+}
