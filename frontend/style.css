@@ -188,8 +188,7 @@ a { color: inherit; text-decoration: none; }
 .viewer-toolbar {
   position: absolute;
   bottom: 1.25rem;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 1.25rem;
   display: flex;
   gap: .5rem;
   z-index: 10;
