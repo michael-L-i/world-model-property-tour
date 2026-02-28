@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import trimesh
-from shapely.geometry import LineString, Polygon, MultiPolygon
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 from .constants import (
@@ -61,6 +61,68 @@ def _build_floor(floor_plan: FloorPlan) -> trimesh.Trimesh:
     floor_union = unary_union(room_polys)
     height = FLOOR_THICKNESS_FT * FT_TO_M
     return _extrude_polygon(floor_union, height, z_offset=0.0, color=FLOOR_COLOR)
+
+
+def _scene_bounds_m(floor_plan: FloorPlan) -> tuple[float, float, float, float]:
+    """Return scene bounds in meters from room polygons and wall endpoints."""
+    xs: list[float] = []
+    ys: list[float] = []
+
+    for room in floor_plan.rooms:
+        for point in room.polygon:
+            xs.append(point.x * FT_TO_M)
+            ys.append(point.y * FT_TO_M)
+
+    for wall in floor_plan.walls:
+        xs.extend([wall.start.x * FT_TO_M, wall.end.x * FT_TO_M])
+        ys.extend([wall.start.y * FT_TO_M, wall.end.y * FT_TO_M])
+
+    if not xs or not ys:
+        raise ValueError("No valid geometry found to size the floor plane")
+
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _build_ground_plane(floor_plan: FloorPlan, margin_ft: float = 2.0) -> trimesh.Trimesh:
+    """Build a full rectangular plane slightly larger than the plan footprint."""
+    min_x, min_y, max_x, max_y = _scene_bounds_m(floor_plan)
+    margin_m = margin_ft * FT_TO_M
+    plane = box(
+        min_x - margin_m,
+        min_y - margin_m,
+        max_x + margin_m,
+        max_y + margin_m,
+    )
+    height = FLOOR_THICKNESS_FT * FT_TO_M
+    return _extrude_polygon(plane, height, z_offset=0.0, color=FLOOR_COLOR)
+
+
+def _build_ceiling_plane(
+    floor_plan: FloorPlan, margin_ft: float = 2.0
+) -> trimesh.Trimesh:
+    """Build a ceiling plane matching the ground plane footprint."""
+    min_x, min_y, max_x, max_y = _scene_bounds_m(floor_plan)
+    margin_m = margin_ft * FT_TO_M
+    plane = box(
+        min_x - margin_m,
+        min_y - margin_m,
+        max_x + margin_m,
+        max_y + margin_m,
+    )
+    height = FLOOR_THICKNESS_FT * FT_TO_M
+    z_offset = (FLOOR_THICKNESS_FT + WALL_HEIGHT_FT) * FT_TO_M
+    return _extrude_polygon(plane, height, z_offset=z_offset, color=FLOOR_COLOR)
+
+
+def _center_scene_on_plan(scene: trimesh.Scene, floor_plan: FloorPlan) -> None:
+    """Translate geometry so the plan footprint is centered at world origin."""
+    min_x, min_y, max_x, max_y = _scene_bounds_m(floor_plan)
+    center_x = (min_x + max_x) / 2
+    center_y = (min_y + max_y) / 2
+    translation = [-center_x, -center_y, 0.0]
+
+    for geom in scene.geometry.values():
+        geom.apply_translation(translation)
 
 
 def _build_room_overlays(floor_plan: FloorPlan) -> list[trimesh.Trimesh]:
@@ -209,19 +271,27 @@ def generate_3d(floor_plan: FloorPlan, output_path: str | Path) -> Path:
 
     scene = trimesh.Scene()
 
-    # Build floor
-    floor_mesh = _build_floor(floor_plan)
-    scene.add_geometry(floor_mesh, geom_name="floor")
+    ground_plane = _build_ground_plane(floor_plan)
+    scene.add_geometry(ground_plane, geom_name="ground_plane")
 
-    # Build room overlays
-    for i, overlay in enumerate(_build_room_overlays(floor_plan)):
-        room_name = floor_plan.rooms[i].name if i < len(floor_plan.rooms) else f"room_{i}"
-        scene.add_geometry(overlay, geom_name=f"room_{room_name}")
+    ceiling_plane = _build_ceiling_plane(floor_plan)
+    scene.add_geometry(ceiling_plane, geom_name="ceiling_plane")
 
     # Build walls
     wall_meshes = _build_walls(floor_plan)
     for i, wall_mesh in enumerate(wall_meshes):
         scene.add_geometry(wall_mesh, geom_name=f"wall_{i}")
+
+    _center_scene_on_plan(scene, floor_plan)
+
+    # Bake Z-up → Y-up rotation into every mesh's vertices.
+    # GLTF/Marble uses Y-up; our geometry is built Z-up.
+    # Rotating -90° around X maps: Z→+Y (up), Y→-Z (depth).
+    rotation = trimesh.transformations.rotation_matrix(
+        angle=-np.pi / 2, direction=[1, 0, 0]
+    )
+    for geom in scene.geometry.values():
+        geom.apply_transform(rotation)
 
     # Export as GLB
     scene.export(str(output_path), file_type="glb")
