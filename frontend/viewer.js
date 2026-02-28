@@ -8,6 +8,17 @@ const canvas         = document.getElementById('viewer-canvas');
 const loadingOverlay = document.getElementById('loadingOverlay');
 const btnReset       = document.getElementById('btnReset');
 const btnRotate      = document.getElementById('btnRotate');
+const fpCanvas       = document.getElementById('floorplan-canvas');
+const fpCtx          = fpCanvas.getContext('2d');
+const fpImg          = document.getElementById('floorplanImg');
+
+// ─── Floorplan overlay config ─────────────────────────────────────────────────
+// worldOriginX/Z: 3D world coords that map to the image center.
+// worldSpanX/Z:   world units represented across the full image width/height.
+const FP_ORIGIN_X = 0;
+const FP_ORIGIN_Z = 0;
+const FP_SPAN_X   = 12;   // tune: larger = smaller dot movement per step
+const FP_SPAN_Z   = 10;
 
 // ─── Scene setup ─────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -320,6 +331,91 @@ function applyKeyMovement() {
   camera.position.add(_delta);
 }
 
+// ─── Floorplan overlay ────────────────────────────────────────────────────────
+new ResizeObserver(() => {
+  fpCanvas.width  = fpCanvas.offsetWidth;
+  fpCanvas.height = fpCanvas.offsetHeight;
+}).observe(fpCanvas);
+
+function getImageRenderBounds() {
+  if (!fpImg.complete || !fpImg.naturalWidth) return null;
+  const canvasRect = fpCanvas.getBoundingClientRect();
+  const scaleX = canvasRect.width  ? fpCanvas.width  / canvasRect.width  : 1;
+  const scaleY = canvasRect.height ? fpCanvas.height / canvasRect.height : 1;
+  const pad = parseFloat(getComputedStyle(fpImg).paddingLeft) * scaleX;
+  const padT = parseFloat(getComputedStyle(fpImg).paddingTop) * scaleY;
+  const areaW = fpCanvas.width  - 2 * pad;
+  const areaH = fpCanvas.height - 2 * padT;
+  const ratio = fpImg.naturalWidth / fpImg.naturalHeight;
+  let rw, rh, rx, ry;
+  if (ratio > areaW / areaH) {
+    rw = areaW;  rh = areaW / ratio;
+    rx = pad;    ry = padT + (areaH - rh) / 2;
+  } else {
+    rh = areaH;  rw = areaH * ratio;
+    ry = padT;   rx = pad + (areaW - rw) / 2;
+  }
+  return { x: rx, y: ry, w: rw, h: rh };
+}
+
+const _fpDir = new THREE.Vector3();
+
+function drawFloorplanMarker() {
+  fpCtx.clearRect(0, 0, fpCanvas.width, fpCanvas.height);
+  const bounds = getImageRenderBounds();
+  if (!bounds) return;
+  const { x, y, w, h } = bounds;
+
+  const u  = 0.5 + (camera.position.x - FP_ORIGIN_X) / FP_SPAN_X;
+  const v  = 0.5 + (camera.position.z - FP_ORIGIN_Z) / FP_SPAN_Z;
+  const px = x + u * w;
+  const py = y + v * h;
+
+  camera.getWorldDirection(_fpDir);
+  const angle = Math.atan2(_fpDir.x, -_fpDir.z); // 0=up, CW positive
+
+  // Direction cone
+  fpCtx.save();
+  fpCtx.translate(px, py);
+  fpCtx.rotate(angle);
+  const L = 20, W = 9;
+  fpCtx.beginPath();
+  fpCtx.moveTo(0, 0);
+  fpCtx.lineTo(-W, -L);
+  fpCtx.lineTo(W, -L);
+  fpCtx.closePath();
+  fpCtx.fillStyle   = 'rgba(201, 162, 39, 0.35)';
+  fpCtx.strokeStyle = 'rgba(201, 162, 39, 0.9)';
+  fpCtx.lineWidth   = 1.2;
+  fpCtx.fill();
+  fpCtx.stroke();
+  fpCtx.restore();
+
+  // Position dot
+  fpCtx.beginPath();
+  fpCtx.arc(px, py, 5, 0, Math.PI * 2);
+  fpCtx.fillStyle   = '#c9a227';
+  fpCtx.strokeStyle = '#ffffff';
+  fpCtx.lineWidth   = 1.5;
+  fpCtx.fill();
+  fpCtx.stroke();
+}
+
+fpCanvas.addEventListener('click', (e) => {
+  const rect = fpCanvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (fpCanvas.width  / rect.width);
+  const cy = (e.clientY - rect.top)  * (fpCanvas.height / rect.height);
+  const bounds = getImageRenderBounds();
+  if (!bounds) return;
+  const { x, y, w, h } = bounds;
+  if (cx < x || cx > x + w || cy < y || cy > y + h) return;
+  const u = (cx - x) / w;
+  const v = (cy - y) / h;
+  camera.position.x = FP_ORIGIN_X + (u - 0.5) * FP_SPAN_X;
+  camera.position.z = FP_ORIGIN_Z + (v - 0.5) * FP_SPAN_Z;
+  if (controls.isLocked) controls.unlock();
+});
+
 // ─── Render loop ──────────────────────────────────────────────────────────────
 const AUTO_ROTATE_SPEED = 0.005; // radians per frame
 
@@ -328,6 +424,7 @@ function animate() {
   applyKeyMovement();
   if (autoRotate) camera.rotation.y += AUTO_ROTATE_SPEED;
   renderer.render(scene, camera);
+  drawFloorplanMarker();
 }
 
 animate();
