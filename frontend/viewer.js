@@ -25,7 +25,7 @@ scene.fog = new THREE.Fog(0x0f172a, 40, 120);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 500);
-camera.position.set(10, 8, 15);
+camera.position.set(0.55, 1.5, 2.12);
 
 // Controls
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -123,8 +123,8 @@ function loadSplat(url) {
   currentModel = splat;
 
   // Interior-appropriate default camera position (eye height, looking in)
-  camera.position.set(0, 1.6, 5);
-  controls.target.set(0, 1, 0);
+  camera.position.set(0, 1.5, 0);
+  controls.target.set(0, 1.5, -1);
   controls.update();
 
   defaultCamPos.copy(camera.position);
