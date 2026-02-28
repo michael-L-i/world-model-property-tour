@@ -15,10 +15,11 @@ const fpImg          = document.getElementById('floorplanImg');
 // ─── Floorplan overlay config ─────────────────────────────────────────────────
 // worldOriginX/Z: 3D world coords that map to the image center.
 // worldSpanX/Z:   world units represented across the full image width/height.
-const FP_ORIGIN_X = 0;
+const FP_ORIGIN_X = -1;
 const FP_ORIGIN_Z = 0;
 const FP_SPAN_X   = 12;   // tune: larger = smaller dot movement per step
 const FP_SPAN_Z   = 10;
+const FP_ANGLE_OFFSET = 80; // degrees — rotate cone to match floorplan orientation
 
 // ─── Scene setup ─────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -366,13 +367,18 @@ function drawFloorplanMarker() {
   if (!bounds) return;
   const { x, y, w, h } = bounds;
 
-  const u  = 0.5 + (camera.position.x - FP_ORIGIN_X) / FP_SPAN_X;
-  const v  = 0.5 + (camera.position.z - FP_ORIGIN_Z) / FP_SPAN_Z;
+  const cu   = (camera.position.x - FP_ORIGIN_X) / FP_SPAN_X;
+  const cv   = (camera.position.z - FP_ORIGIN_Z) / FP_SPAN_Z;
+  const rad  = FP_ANGLE_OFFSET * (Math.PI / 180);
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+  const u  = 0.5 + cu * cosA - cv * sinA;
+  const v  = 0.5 + cu * sinA + cv * cosA;
   const px = x + u * w;
   const py = y + v * h;
 
   camera.getWorldDirection(_fpDir);
-  const angle = Math.atan2(_fpDir.x, -_fpDir.z); // 0=up, CW positive
+  const angle = Math.atan2(_fpDir.x, -_fpDir.z) + FP_ANGLE_OFFSET * (Math.PI / 180);
 
   // Direction cone
   fpCtx.save();
@@ -409,10 +415,14 @@ fpCanvas.addEventListener('click', (e) => {
   if (!bounds) return;
   const { x, y, w, h } = bounds;
   if (cx < x || cx > x + w || cy < y || cy > y + h) return;
-  const u = (cx - x) / w;
-  const v = (cy - y) / h;
-  camera.position.x = FP_ORIGIN_X + (u - 0.5) * FP_SPAN_X;
-  camera.position.z = FP_ORIGIN_Z + (v - 0.5) * FP_SPAN_Z;
+  const cu  = (cx - x) / w - 0.5;
+  const cv  = (cy - y) / h - 0.5;
+  const rad  = FP_ANGLE_OFFSET * (Math.PI / 180);
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+  // Inverse rotation (negate angle) to get back to world coords
+  camera.position.x = FP_ORIGIN_X + (cu * cosA + cv * sinA) * FP_SPAN_X;
+  camera.position.z = FP_ORIGIN_Z + (cv * cosA - cu * sinA) * FP_SPAN_Z;
   if (controls.isLocked) controls.unlock();
 });
 
