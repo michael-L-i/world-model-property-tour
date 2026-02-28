@@ -5,7 +5,13 @@
       "WebSearch",
       "Skill(claude-developer-platform)",
       "Bash(pip install:*)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "Bash(source:*)",
+      "WebFetch(domain:docs.worldlabs.ai)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:skywork.ai)",
+      "WebFetch(domain:discoverthreejs.com)",
+      "Bash(curl:*)"
     ]
   }
 }
