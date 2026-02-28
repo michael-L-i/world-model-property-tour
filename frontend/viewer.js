@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { SplatMesh } from '@sparkjsdev/spark';
 
 // ─── DOM refs ────────────────────────────────────────────────────────────────
@@ -26,14 +26,26 @@ scene.fog = new THREE.Fog(0x0f172a, 40, 120);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 500);
 camera.position.set(0.55, 1.5, 2.12);
 
-// Controls
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.05;
-controls.minDistance = 1;
-controls.maxDistance = 80;
-controls.maxPolarAngle = Math.PI * 0.88;
-controls.target.set(0, 0, 0);
+// ─── First-person controls ────────────────────────────────────────────────────
+// Click canvas to capture mouse; Escape to release.
+const controls = new PointerLockControls(camera, renderer.domElement);
+controls.pointerSpeed = 1.75;
+
+// Click-to-lock hint overlay
+const lockHint = document.createElement('div');
+lockHint.id = 'lockHint';
+lockHint.textContent = 'Click to look around · Esc to release · WASD to move';
+lockHint.style.cssText = `
+  position:absolute;bottom:1rem;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.55);color:rgba(255,255,255,.7);
+  padding:.35rem .9rem;border-radius:999px;font-size:.75rem;
+  pointer-events:none;transition:opacity .3s;
+`;
+document.querySelector('.viewer-panel')?.appendChild(lockHint);
+
+renderer.domElement.addEventListener('click', () => controls.lock());
+controls.addEventListener('lock',   () => { lockHint.style.opacity = '0'; });
+controls.addEventListener('unlock', () => { lockHint.style.opacity = '1'; });
 
 // ─── Lighting (used by GLB fallback) ─────────────────────────────────────────
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
@@ -62,8 +74,8 @@ scene.add(gridHelper);
 
 // ─── State ───────────────────────────────────────────────────────────────────
 let autoRotate    = false;
-let defaultTarget = new THREE.Vector3();
 let defaultCamPos = new THREE.Vector3();
+let defaultCamQuat = new THREE.Quaternion();
 let currentModel  = null;
 
 // ─── Auto-fit helper (for GLB models) ────────────────────────────────────────
@@ -87,12 +99,10 @@ function fitCameraToModel(model) {
     center.y + distance * 0.5,
     center.z + distance * 0.7
   );
+  camera.lookAt(center);
 
-  controls.target.copy(center);
-  controls.update();
-
-  defaultTarget.copy(controls.target);
   defaultCamPos.copy(camera.position);
+  defaultCamQuat.copy(camera.quaternion);
 
   sunLight.shadow.camera.left   = -maxDim;
   sunLight.shadow.camera.right  =  maxDim;
@@ -114,23 +124,19 @@ function loadSplat(url) {
     currentModel = null;
   }
 
-  // Gaussian splats are self-lit — hide the grid so it doesn't clip through
+  // Interior-appropriate default camera position (eye height, looking in)
   gridHelper.visible = false;
 
   const splat = new SplatMesh({ url });
   scene.add(splat);
   currentModel = splat;
 
-  // Interior-appropriate default camera position (eye height, looking in)
   camera.position.set(0, 1.5, 0);
-  controls.target.set(0, 1.5, -1);
-  controls.update();
+  camera.lookAt(0, 1.5, -1);
 
   defaultCamPos.copy(camera.position);
-  defaultTarget.copy(controls.target);
+  defaultCamQuat.copy(camera.quaternion);
 
-  // SplatMesh loads async with no explicit callback in the basic API;
-  // give it a moment to start rendering before hiding the overlay.
   setTimeout(() => loadingOverlay.classList.add('hidden'), 1500);
 }
 
@@ -256,15 +262,12 @@ viewerPanel.addEventListener('drop', (e) => {
 // ─── Toolbar buttons ──────────────────────────────────────────────────────────
 btnReset.addEventListener('click', () => {
   camera.position.copy(defaultCamPos);
-  controls.target.copy(defaultTarget);
-  controls.update();
+  camera.quaternion.copy(defaultCamQuat);
 });
 
 btnRotate.addEventListener('click', () => {
   autoRotate = !autoRotate;
   btnRotate.classList.toggle('active', autoRotate);
-  controls.autoRotate = autoRotate;
-  controls.autoRotateSpeed = 1.2;
 });
 
 // ─── Resize handler ───────────────────────────────────────────────────────────
@@ -300,9 +303,12 @@ function applyKeyMovement() {
 
   if (!fwd && !back && !left && !rgt) return;
 
-  // Forward = horizontal component of camera look direction
-  _forward.subVectors(controls.target, camera.position).setY(0).normalize();
-  // Right = cross of forward and up
+  // Forward = horizontal component of where the camera is looking
+  camera.getWorldDirection(_forward);
+  _forward.y = 0;
+  _forward.normalize();
+
+  // Right = cross of forward and world up
   _right.crossVectors(_forward, camera.up).normalize();
 
   _delta.set(0, 0, 0);
@@ -312,14 +318,15 @@ function applyKeyMovement() {
   if (left) _delta.addScaledVector(_right,   -MOVE_SPEED);
 
   camera.position.add(_delta);
-  controls.target.add(_delta);
 }
 
 // ─── Render loop ──────────────────────────────────────────────────────────────
+const AUTO_ROTATE_SPEED = 0.005; // radians per frame
+
 function animate() {
   requestAnimationFrame(animate);
   applyKeyMovement();
-  controls.update();
+  if (autoRotate) camera.rotation.y += AUTO_ROTATE_SPEED;
   renderer.render(scene, camera);
 }
 
