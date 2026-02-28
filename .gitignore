@@ -24,3 +24,7 @@ dist/
 output/
 floorplan_images/
 splats/
+
+*.spz
+
+content

@@ -20,9 +20,9 @@ const FP_ORIGIN_Z = 0;
 const FP_SPAN_X   = 12;   // tune: larger = smaller dot movement per step
 const FP_SPAN_Z   = 10;
 const FP_ANGLE_OFFSET = 80; // degrees — rotate cone to match floorplan orientation
-const FP_MARKER_LENGTH = 28;
-const FP_MARKER_WIDTH = 13;
-const FP_DOT_RADIUS = 6.5;
+const FP_MARKER_LENGTH = 42;
+const FP_MARKER_WIDTH = 20;
+const FP_DOT_RADIUS = 7.5;
 
 // ─── Scene setup ─────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -146,8 +146,8 @@ function loadSplat(url) {
   scene.add(splat);
   currentModel = splat;
 
-  camera.position.set(0, 1.5, 0);
-  camera.lookAt(0, 1.5, -1);
+  camera.position.set(0, 0, 0);
+  camera.lookAt(0, 0, -1);
 
   defaultCamPos.copy(camera.position);
   defaultCamQuat.copy(camera.quaternion);
@@ -206,7 +206,7 @@ function loadModel(url, onDone) {
 
 // ─── Load priority: SPZ splat → GLB → fallback GLB ───────────────────────────
 async function loadWithFallback() {
-  const spzUrl = 'models/scene.spz';
+  const spzUrl = 'models/final.spz';
   const spzOk  = await fetch(spzUrl, { method: 'HEAD' })
     .then(r => r.ok)
     .catch(() => false);
@@ -242,7 +242,7 @@ function showNoModelMessage() {
       <line x1="12" y1="22.08" x2="12" y2="12"/>
     </svg>
     <p style="font-size:.9rem;font-family:'Playfair Display',serif">Drop your Marble export here</p>
-    <p style="font-size:.75rem">Place scene.spz or scene.glb in frontend/models/ or drag a file into the viewer</p>
+    <p style="font-size:.75rem">Place final.spz or scene.glb in frontend/models/ or drag a file into the viewer</p>
   `;
   document.querySelector('.viewer-panel').appendChild(msg);
 }
@@ -392,9 +392,9 @@ function drawFloorplanMarker() {
   fpCtx.lineTo(-FP_MARKER_WIDTH, -FP_MARKER_LENGTH);
   fpCtx.lineTo(FP_MARKER_WIDTH, -FP_MARKER_LENGTH);
   fpCtx.closePath();
-  fpCtx.fillStyle   = 'rgba(201, 162, 39, 0.35)';
+  fpCtx.fillStyle   = 'rgba(201, 162, 39, 0.42)';
   fpCtx.strokeStyle = 'rgba(201, 162, 39, 0.9)';
-  fpCtx.lineWidth   = 1.5;
+  fpCtx.lineWidth   = 2;
   fpCtx.fill();
   fpCtx.stroke();
   fpCtx.restore();
