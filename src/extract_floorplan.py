@@ -126,12 +126,6 @@ def extract_floorplan(
 
     rooms = [Room(name="Floor", room_type="living", polygon=floor_polygon)]
 
-    print(
-        f"  Detected {len(all_contours)} wall blobs → "
-        f"{len(walls)} wall segments, "
-        f"floor polygon has {len(floor_polygon)} vertices"
-    )
-
     return FloorPlan(
         rooms=rooms,
         walls=walls,

@@ -57,7 +57,6 @@ def main():
         if image_path is None:
             print("Error: No image provided and none found in floorplan_images/", file=sys.stderr)
             sys.exit(1)
-        print(f"Using image: {image_path}")
     else:
         image_path = Path(args.image)
         if not image_path.exists():

@@ -295,9 +295,4 @@ def generate_3d(floor_plan: FloorPlan, output_path: str | Path) -> Path:
 
     # Export as GLB
     scene.export(str(output_path), file_type="glb")
-    print(f"Saved 3D model to {output_path}")
-    print(f"  Rooms: {len(floor_plan.rooms)}")
-    print(f"  Walls: {len(wall_meshes)} segments")
-    print(f"  Doors: {len(floor_plan.doors)}")
-
     return output_path

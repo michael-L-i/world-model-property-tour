@@ -20,6 +20,9 @@ const FP_ORIGIN_Z = 0;
 const FP_SPAN_X   = 12;   // tune: larger = smaller dot movement per step
 const FP_SPAN_Z   = 10;
 const FP_ANGLE_OFFSET = 80; // degrees — rotate cone to match floorplan orientation
+const FP_MARKER_LENGTH = 28;
+const FP_MARKER_WIDTH = 13;
+const FP_DOT_RADIUS = 6.5;
 
 // ─── Scene setup ─────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -384,25 +387,24 @@ function drawFloorplanMarker() {
   fpCtx.save();
   fpCtx.translate(px, py);
   fpCtx.rotate(angle);
-  const L = 20, W = 9;
   fpCtx.beginPath();
   fpCtx.moveTo(0, 0);
-  fpCtx.lineTo(-W, -L);
-  fpCtx.lineTo(W, -L);
+  fpCtx.lineTo(-FP_MARKER_WIDTH, -FP_MARKER_LENGTH);
+  fpCtx.lineTo(FP_MARKER_WIDTH, -FP_MARKER_LENGTH);
   fpCtx.closePath();
   fpCtx.fillStyle   = 'rgba(201, 162, 39, 0.35)';
   fpCtx.strokeStyle = 'rgba(201, 162, 39, 0.9)';
-  fpCtx.lineWidth   = 1.2;
+  fpCtx.lineWidth   = 1.5;
   fpCtx.fill();
   fpCtx.stroke();
   fpCtx.restore();
 
   // Position dot
   fpCtx.beginPath();
-  fpCtx.arc(px, py, 5, 0, Math.PI * 2);
+  fpCtx.arc(px, py, FP_DOT_RADIUS, 0, Math.PI * 2);
   fpCtx.fillStyle   = '#c9a227';
   fpCtx.strokeStyle = '#ffffff';
-  fpCtx.lineWidth   = 1.5;
+  fpCtx.lineWidth   = 1.8;
   fpCtx.fill();
   fpCtx.stroke();
 }
