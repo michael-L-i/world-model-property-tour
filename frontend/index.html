@@ -11,8 +11,9 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.178.0/examples/jsm/",
+      "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/0.1.10/spark.module.js"
     }
   }
   </script>
@@ -75,12 +76,12 @@
             <line x1="12" y1="3" x2="12" y2="15"/>
           </svg>
           Load Model
-          <input type="file" id="fileInput" accept=".glb,.gltf" style="display:none" />
+          <input type="file" id="fileInput" accept=".glb,.gltf,.spz" style="display:none" />
         </label>
       </div>
 
       <!-- Viewer hint -->
-      <div class="viewer-hint">Click &amp; drag to orbit · Scroll to zoom · Right-click to pan</div>
+      <div class="viewer-hint">Click &amp; drag to orbit · Scroll to zoom · Right-click to pan · Arrow keys / WASD to walk</div>
     </section>
 
     <!-- SIDEBAR -->

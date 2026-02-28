@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SplatMesh } from '@sparkjsdev/spark';
 
 // ─── DOM refs ────────────────────────────────────────────────────────────────
-const canvas        = document.getElementById('viewer-canvas');
+const canvas         = document.getElementById('viewer-canvas');
 const loadingOverlay = document.getElementById('loadingOverlay');
-const btnReset      = document.getElementById('btnReset');
-const btnRotate     = document.getElementById('btnRotate');
-const fileInput     = document.getElementById('fileInput');
+const btnReset       = document.getElementById('btnReset');
+const btnRotate      = document.getElementById('btnRotate');
+const fileInput      = document.getElementById('fileInput');
 
 // ─── Scene setup ─────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -18,10 +19,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
 
-const scene  = new THREE.Scene();
+const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0f172a);
-
-// Subtle gradient fog to match the navy background
 scene.fog = new THREE.Fog(0x0f172a, 40, 120);
 
 // Camera
@@ -37,12 +36,10 @@ controls.maxDistance = 80;
 controls.maxPolarAngle = Math.PI * 0.88;
 controls.target.set(0, 0, 0);
 
-// ─── Lighting ────────────────────────────────────────────────────────────────
-// Ambient — fills shadows so the model isn't pitch black
+// ─── Lighting (used by GLB fallback) ─────────────────────────────────────────
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
 scene.add(ambientLight);
 
-// Main directional — warm sunlight from front-left-top
 const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.6);
 sunLight.position.set(15, 20, 10);
 sunLight.castShadow = true;
@@ -52,16 +49,14 @@ sunLight.shadow.camera.far = 100;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// Fill — cool blue from opposite side
 const fillLight = new THREE.DirectionalLight(0xd0e8ff, 0.5);
 fillLight.position.set(-10, 5, -10);
 scene.add(fillLight);
 
-// Hemisphere — sky / ground gradient
 const hemiLight = new THREE.HemisphereLight(0xb0c8f0, 0x4a3820, 0.4);
 scene.add(hemiLight);
 
-// ─── Grid / ground ──────────────────────────────────────────────────────────
+// ─── Grid / ground ───────────────────────────────────────────────────────────
 const gridHelper = new THREE.GridHelper(60, 30, 0x1e3a5f, 0x142340);
 gridHelper.position.y = -0.01;
 scene.add(gridHelper);
@@ -72,17 +67,15 @@ let defaultTarget = new THREE.Vector3();
 let defaultCamPos = new THREE.Vector3();
 let currentModel  = null;
 
-// ─── Auto-fit helper ─────────────────────────────────────────────────────────
+// ─── Auto-fit helper (for GLB models) ────────────────────────────────────────
 function fitCameraToModel(model) {
   const box    = new THREE.Box3().setFromObject(model);
   const center = box.getCenter(new THREE.Vector3());
   const size   = box.getSize(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z);
 
-  // Move model so its base sits on the grid
   model.position.y -= box.min.y;
 
-  // Recalculate center after repositioning
   box.setFromObject(model);
   box.getCenter(center);
 
@@ -90,7 +83,6 @@ function fitCameraToModel(model) {
   let distance = (maxDim / 2) / Math.tan(fov / 2);
   distance     = Math.max(distance * 1.5, 5);
 
-  // Position camera at an isometric-ish angle
   camera.position.set(
     center.x + distance * 0.7,
     center.y + distance * 0.5,
@@ -100,11 +92,9 @@ function fitCameraToModel(model) {
   controls.target.copy(center);
   controls.update();
 
-  // Save defaults for reset
   defaultTarget.copy(controls.target);
   defaultCamPos.copy(camera.position);
 
-  // Update shadow camera
   sunLight.shadow.camera.left   = -maxDim;
   sunLight.shadow.camera.right  =  maxDim;
   sunLight.shadow.camera.top    =  maxDim;
@@ -113,17 +103,46 @@ function fitCameraToModel(model) {
   sunLight.target.position.copy(center);
   scene.add(sunLight.target);
 
-  // Position grid at model base
   gridHelper.position.y = box.min.y + 0.01;
 }
 
-// ─── Model loader ────────────────────────────────────────────────────────────
-const loader = new GLTFLoader();
-
-function loadModel(url, onSuccess) {
+// ─── Splat loader ─────────────────────────────────────────────────────────────
+function loadSplat(url) {
   loadingOverlay.classList.remove('hidden');
 
-  loader.load(
+  if (currentModel) {
+    scene.remove(currentModel);
+    currentModel = null;
+  }
+
+  // Gaussian splats are self-lit — hide the grid so it doesn't clip through
+  gridHelper.visible = false;
+
+  const splat = new SplatMesh({ url });
+  scene.add(splat);
+  currentModel = splat;
+
+  // Interior-appropriate default camera position (eye height, looking in)
+  camera.position.set(0, 1.6, 5);
+  controls.target.set(0, 1, 0);
+  controls.update();
+
+  defaultCamPos.copy(camera.position);
+  defaultTarget.copy(controls.target);
+
+  // SplatMesh loads async with no explicit callback in the basic API;
+  // give it a moment to start rendering before hiding the overlay.
+  setTimeout(() => loadingOverlay.classList.add('hidden'), 1500);
+}
+
+// ─── GLB loader ───────────────────────────────────────────────────────────────
+const gltfLoader = new GLTFLoader();
+
+function loadModel(url, onDone) {
+  loadingOverlay.classList.remove('hidden');
+  gridHelper.visible = true;
+
+  gltfLoader.load(
     url,
     (gltf) => {
       if (currentModel) {
@@ -144,43 +163,43 @@ function loadModel(url, onSuccess) {
 
       currentModel = gltf.scene;
 
-      // Enable shadows on all meshes
       currentModel.traverse((child) => {
         if (child.isMesh) {
           child.castShadow    = true;
           child.receiveShadow = true;
-          // Boost material quality
-          if (child.material) {
-            child.material.envMapIntensity = 0.8;
-          }
+          if (child.material) child.material.envMapIntensity = 0.8;
         }
       });
 
       scene.add(currentModel);
       fitCameraToModel(currentModel);
-
-      // Fade out loading overlay
       loadingOverlay.classList.add('hidden');
-      if (onSuccess) onSuccess();
+      if (onDone) onDone();
     },
-    (xhr) => {
-      // Progress — could enhance loading text if desired
-    },
+    undefined,
     (error) => {
       console.warn('Could not load from', url, '—', error.message);
-      if (onSuccess) onSuccess(error); // signal failure so caller can try fallback
+      if (onDone) onDone(error);
     }
   );
 }
 
-// ─── Model priority: Marble export → our generated fallback ──────────────────
-function loadWithFallback() {
+// ─── Load priority: SPZ splat → GLB → fallback GLB ───────────────────────────
+async function loadWithFallback() {
+  const spzUrl = 'models/scene.spz';
+  const spzOk  = await fetch(spzUrl, { method: 'HEAD' })
+    .then(r => r.ok)
+    .catch(() => false);
+
+  if (spzOk) {
+    loadSplat(spzUrl);
+    return;
+  }
+
   loadModel('models/scene.glb', (err) => {
     if (err) {
-      // Marble export not present yet — use our generated model
       loadModel('../output/apartment.glb', (err2) => {
         if (err2) {
-          // No model found at all — show a placeholder message
           loadingOverlay.classList.add('hidden');
           showNoModelMessage();
         }
@@ -203,26 +222,27 @@ function showNoModelMessage() {
       <line x1="12" y1="22.08" x2="12" y2="12"/>
     </svg>
     <p style="font-size:.9rem;font-family:'Playfair Display',serif">Drop your Marble export here</p>
-    <p style="font-size:.75rem">Place scene.glb in frontend/models/ or use the Load Model button</p>
+    <p style="font-size:.75rem">Place scene.spz or scene.glb in frontend/models/ or use the Load Model button</p>
   `;
   document.querySelector('.viewer-panel').appendChild(msg);
 }
 
-// Start loading
 loadWithFallback();
 
-// ─── File picker (load Marble export manually) ────────────────────────────────
+// ─── File picker ──────────────────────────────────────────────────────────────
 fileInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const url = URL.createObjectURL(file);
-  loadModel(url, () => {
-    URL.revokeObjectURL(url);
-  });
-  fileInput.value = ''; // reset so same file can be re-selected
+  if (file.name.endsWith('.spz')) {
+    loadSplat(url);
+  } else {
+    loadModel(url, () => URL.revokeObjectURL(url));
+  }
+  fileInput.value = '';
 });
 
-// ─── Drag-and-drop on canvas ─────────────────────────────────────────────────
+// ─── Drag-and-drop ────────────────────────────────────────────────────────────
 const viewerPanel = document.querySelector('.viewer-panel');
 
 viewerPanel.addEventListener('dragover', (e) => {
@@ -238,13 +258,16 @@ viewerPanel.addEventListener('drop', (e) => {
   e.preventDefault();
   viewerPanel.style.outline = '';
   const file = e.dataTransfer.files[0];
-  if (file && (file.name.endsWith('.glb') || file.name.endsWith('.gltf'))) {
-    const url = URL.createObjectURL(file);
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  if (file.name.endsWith('.spz')) {
+    loadSplat(url);
+  } else if (file.name.endsWith('.glb') || file.name.endsWith('.gltf')) {
     loadModel(url, () => URL.revokeObjectURL(url));
   }
 });
 
-// ─── Toolbar buttons ─────────────────────────────────────────────────────────
+// ─── Toolbar buttons ──────────────────────────────────────────────────────────
 btnReset.addEventListener('click', () => {
   camera.position.copy(defaultCamPos);
   controls.target.copy(defaultTarget);
@@ -258,7 +281,7 @@ btnRotate.addEventListener('click', () => {
   controls.autoRotateSpeed = 1.2;
 });
 
-// ─── Resize handler ──────────────────────────────────────────────────────────
+// ─── Resize handler ───────────────────────────────────────────────────────────
 function onResize() {
   const panel  = canvas.parentElement;
   const width  = panel.clientWidth;
@@ -272,9 +295,44 @@ const resizeObserver = new ResizeObserver(onResize);
 resizeObserver.observe(canvas.parentElement);
 onResize();
 
-// ─── Render loop ─────────────────────────────────────────────────────────────
+// ─── Keyboard walk-through ────────────────────────────────────────────────────
+const keys = {};
+const MOVE_SPEED = 0.08; // units per frame — adjust to taste
+
+document.addEventListener('keydown', (e) => { keys[e.code] = true; });
+document.addEventListener('keyup',   (e) => { keys[e.code] = false; });
+
+const _forward = new THREE.Vector3();
+const _right   = new THREE.Vector3();
+const _delta   = new THREE.Vector3();
+
+function applyKeyMovement() {
+  const fwd  = keys['ArrowUp']    || keys['KeyW'];
+  const back = keys['ArrowDown']  || keys['KeyS'];
+  const left = keys['ArrowLeft']  || keys['KeyA'];
+  const rgt  = keys['ArrowRight'] || keys['KeyD'];
+
+  if (!fwd && !back && !left && !rgt) return;
+
+  // Forward = horizontal component of camera look direction
+  _forward.subVectors(controls.target, camera.position).setY(0).normalize();
+  // Right = cross of forward and up
+  _right.crossVectors(_forward, camera.up).normalize();
+
+  _delta.set(0, 0, 0);
+  if (fwd)  _delta.addScaledVector(_forward,  MOVE_SPEED);
+  if (back) _delta.addScaledVector(_forward, -MOVE_SPEED);
+  if (rgt)  _delta.addScaledVector(_right,    MOVE_SPEED);
+  if (left) _delta.addScaledVector(_right,   -MOVE_SPEED);
+
+  camera.position.add(_delta);
+  controls.target.add(_delta);
+}
+
+// ─── Render loop ──────────────────────────────────────────────────────────────
 function animate() {
   requestAnimationFrame(animate);
+  applyKeyMovement();
   controls.update();
   renderer.render(scene, camera);
 }
