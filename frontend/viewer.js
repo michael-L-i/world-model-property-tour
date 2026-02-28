@@ -8,7 +8,6 @@ const canvas         = document.getElementById('viewer-canvas');
 const loadingOverlay = document.getElementById('loadingOverlay');
 const btnReset       = document.getElementById('btnReset');
 const btnRotate      = document.getElementById('btnRotate');
-const fileInput      = document.getElementById('fileInput');
 
 // ─── Scene setup ─────────────────────────────────────────────────────────────
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -222,25 +221,12 @@ function showNoModelMessage() {
       <line x1="12" y1="22.08" x2="12" y2="12"/>
     </svg>
     <p style="font-size:.9rem;font-family:'Playfair Display',serif">Drop your Marble export here</p>
-    <p style="font-size:.75rem">Place scene.spz or scene.glb in frontend/models/ or use the Load Model button</p>
+    <p style="font-size:.75rem">Place scene.spz or scene.glb in frontend/models/ or drag a file into the viewer</p>
   `;
   document.querySelector('.viewer-panel').appendChild(msg);
 }
 
 loadWithFallback();
-
-// ─── File picker ──────────────────────────────────────────────────────────────
-fileInput.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  if (file.name.endsWith('.spz')) {
-    loadSplat(url);
-  } else {
-    loadModel(url, () => URL.revokeObjectURL(url));
-  }
-  fileInput.value = '';
-});
 
 // ─── Drag-and-drop ────────────────────────────────────────────────────────────
 const viewerPanel = document.querySelector('.viewer-panel');

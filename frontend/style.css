@@ -95,17 +95,6 @@ a { color: inherit; text-decoration: none; }
 .nav-link:hover { color: var(--white); background: rgba(255,255,255,.06); }
 .nav-link.active { color: var(--gold); }
 
-.nav-badge {
-  font-size: .7rem;
-  font-weight: 600;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--navy);
-  background: var(--gold);
-  padding: .25rem .65rem;
-  border-radius: 100px;
-}
-
 /* ─────────────────────────────────────
    Main Two-Column Layout
 ───────────────────────────────────── */
@@ -452,36 +441,6 @@ a { color: inherit; text-decoration: none; }
   text-align: center;
   margin-top: .6rem;
   letter-spacing: .02em;
-}
-
-/* Features list */
-.features-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: .55rem;
-}
-
-.feature-item {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  font-size: .85rem;
-  color: var(--text-2);
-}
-
-.feature-check {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(201, 162, 39, .1);
-  color: var(--gold);
-  font-size: .65rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 
 /* CTA buttons */
