@@ -1,10 +1,22 @@
 # Marble Hackathon
 
+> Turn a flat 2D floor plan into an explorable 3D world.
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Floor plan to 3D scene walkthrough demo" width="100%" />
+</p>
+
 This project turns a 2D floor plan image into a simple 3D building shell, then lets you plug that result into Marble's scene-generation workflow and view the final result in the local UI.
 
 ## High-Level Workflow
 
-The intended flow is:
+The pipeline is a single handoff chain:
+
+```text
+floor plan image  ->  local .glb  ->  Marble scene generation + styling prompt  ->  exported scene asset  ->  local UI
+```
+
+Step by step:
 
 1. Start with a floor plan image in `floorplan_images/`.
 2. Run the Python pipeline to generate:
@@ -13,10 +25,6 @@ The intended flow is:
 3. Upload the generated `.glb` into Marble Labs / Chisel / World Labs and use a styling prompt to generate a richer scene.
 4. Export the Marble-generated scene and place it into the frontend.
 5. Run the frontend to view the interactive experience.
-
-So yes, at a high level the flow is:
-
-`floor plan image -> local .glb -> Marble scene generation + styling prompt -> exported scene asset -> local UI`
 
 ## What This Repo Produces Locally
 
